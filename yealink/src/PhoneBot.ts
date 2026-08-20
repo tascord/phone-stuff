@@ -30,7 +30,7 @@ export declare interface PhoneBot {
 export class PhoneBot extends EventEmitter {
   public http: YealinkClient;
   public sip: SipServer;
-  
+
   private nextRtpPort: number;
   private currentCallState: string = "Unknown";
 
@@ -39,7 +39,7 @@ export class PhoneBot extends EventEmitter {
     this.http = new YealinkClient(options);
     const targetHost = options.phone.host;
     const localIp = options.localIp || detectLocalIp(targetHost);
-    
+
     this.sip = new SipServer(options.sipPort || 5060, localIp);
     this.nextRtpPort = options.rtpPortStart || 10000;
 
@@ -76,7 +76,7 @@ export class PhoneBot extends EventEmitter {
 
     const localPort = this.allocateRtpPort();
     const { remoteIp, remotePort } = await this.sip.invite(`sip:${targetIp}`, localPort);
-    
+
     return new RtpBridge(remoteIp, remotePort, localPort);
   }
 
@@ -92,10 +92,14 @@ export class PhoneBot extends EventEmitter {
 }
 
 export class IncomingCall {
-  constructor(private sipEvent: SipCallEvent, private localRtpPort: number) {}
+  constructor(private sipEvent: SipCallEvent, private localRtpPort: number) { }
 
   public get callerId(): string {
     return this.sipEvent.request.headers.from?.uri || "Unknown";
+  }
+
+  public get destination(): string {
+    return this.sipEvent.request.headers.to?.uri || "Unknown";
   }
 
   public answer(): RtpBridge {
@@ -106,4 +110,5 @@ export class IncomingCall {
   public hangUp(): void {
     this.sipEvent.hangUp();
   }
+
 }
