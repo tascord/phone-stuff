@@ -1,0 +1,25 @@
+{
+  "name": "yealink-t21p-client",
+  "version": "0.1.0",
+  "description": "Base TypeScript client for talking to a Yealink T21P E2 phone over the LAN (Action URI + Action URL), designed to be driven by connectors (Discord, Teams, CLI, etc.).",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "provision": "ts-node examples/basic-usage.ts",
+    "clean": "rm -rf dist"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "fast-xml-parser": "^4.5.0",
+    "sip": "^0.0.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
