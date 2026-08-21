@@ -72,10 +72,9 @@ export class PhoneBot extends EventEmitter {
    */
   public async ring(callerName: string): Promise<RtpBridge> {
     const targetIp = this.http.getConfig().phone.host;
-    await this.http.pushMessage(`Incoming: ${callerName}`, "Critical");
-
     const localPort = this.allocateRtpPort();
-    const { remoteIp, remotePort } = await this.sip.invite(`sip:${targetIp}`, localPort);
+
+    const { remoteIp, remotePort } = await this.sip.invite(`sip:${targetIp}`, localPort, callerName);
 
     return new RtpBridge(remoteIp, remotePort, localPort);
   }
@@ -103,7 +102,7 @@ export class IncomingCall {
   }
 
   public answer(): RtpBridge {
-    const { remoteIp, remotePort } = this.sipEvent.answer(this.localRtpPort);
+    const { remoteIp, remotePort } = this.sipEvent.answer({localRtpPort: this.localRtpPort});
     return new RtpBridge(remoteIp, remotePort, this.localRtpPort);
   }
 

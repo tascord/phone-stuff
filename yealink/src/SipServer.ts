@@ -4,13 +4,13 @@ import { EventEmitter } from "events";
 
 export interface SipCallEvent {
   request: sip.SipMessage;
-  answer: (localRtpPort: number) => { remoteIp: string; remotePort: number };
+  answer: (options: { localRtpPort?: number, caller?: string }) => { remoteIp: string; remotePort: number };
   hangUp: () => void;
 }
 
 export function detectLocalIp(targetHost?: string): string {
   const interfaces = os.networkInterfaces();
-  
+
   if (targetHost) {
     const targetParts = targetHost.split(".");
     if (targetParts.length === 4) {
@@ -66,14 +66,14 @@ export class SipServer extends EventEmitter {
 
     const event: SipCallEvent = {
       request,
-      answer: (localRtpPort: number) => {
+      answer: (options) => {
         if (callAnswered) throw new Error("Call already answered");
         callAnswered = true;
-        
+
         const content = request.content || "";
         const mLineMatch = content.match(/m=audio\s+(\d+)\s+RTP\/AVP/);
         const cLineMatch = content.match(/c=IN\s+IP4\s+([0-9.]+)/);
-        
+
         const remotePort = mLineMatch ? parseInt(mLineMatch[1], 10) : 0;
         const remoteIp = cLineMatch ? cLineMatch[1] : (request.headers.via?.[0]?.host || "");
 
@@ -82,18 +82,18 @@ export class SipServer extends EventEmitter {
         const res = sip.makeResponse(request, 200, "OK");
         const sdp = [
           "v=0",
-          `o=bot 123456 654321 IN IP4 ${this.localIp}`,
+          `o=${options.caller ?? 'server'} 123456 654321 IN IP4 ${this.localIp}`,
           "s=A conversation",
           `c=IN IP4 ${this.localIp}`,
           "t=0 0",
-          `m=audio ${localRtpPort} RTP/AVP 0`,
+          `m=audio ${options.localRtpPort} RTP/AVP 0`,
           "a=rtpmap:0 PCMU/8000"
         ].join("\r\n") + "\r\n";
 
         res.headers["content-type"] = "application/sdp";
-        res.headers["contact"] = [{ uri: `sip:bot@${this.localIp}` }];
+        res.headers["contact"] = [{ uri: `sip:${options.caller ?? 'server'}@${this.localIp}` }];
         res.content = sdp;
-        
+
         this.stack.send(res);
         return { remoteIp, remotePort };
       },
@@ -108,11 +108,11 @@ export class SipServer extends EventEmitter {
     this.emit("invite", event);
   }
 
-  public async invite(targetUri: string, localRtpPort: number): Promise<{ remoteIp: string; remotePort: number }> {
+  public async invite(targetUri: string, localRtpPort: number, caller?: string): Promise<{ remoteIp: string; remotePort: number }> {
     return new Promise((resolve, reject) => {
       const sdp = [
         "v=0",
-        `o=bot 123456 654321 IN IP4 ${this.localIp}`,
+        `o=${caller ?? 'server'} 123456 654321 IN IP4 ${this.localIp}`,
         "s=A conversation",
         `c=IN IP4 ${this.localIp}`,
         "t=0 0",
@@ -125,10 +125,10 @@ export class SipServer extends EventEmitter {
         uri: targetUri,
         headers: {
           to: { uri: targetUri },
-          from: { uri: `sip:bot@${this.localIp}`, params: { tag: Math.random().toString().substring(2, 10) } },
+          from: { uri: `sip:${caller ?? 'server'}@${this.localIp}`, params: { tag: Math.random().toString().substring(2, 10) } },
           "call-id": Math.random().toString().substring(2, 12) + "@" + this.localIp,
           cseq: { method: "INVITE", seq: 1 },
-          contact: [{ uri: `sip:bot@${this.localIp}` }],
+          contact: [{ uri: `sip:{caller??'server'}@${this.localIp}` }],
           "content-type": "application/sdp"
         },
         content: sdp
@@ -156,7 +156,7 @@ export class SipServer extends EventEmitter {
           const content = response.content || "";
           const mLineMatch = content.match(/m=audio\s+(\d+)\s+RTP\/AVP/);
           const cLineMatch = content.match(/c=IN\s+IP4\s+([0-9.]+)/);
-          
+
           const remotePort = mLineMatch ? parseInt(mLineMatch[1], 10) : 0;
           const remoteIp = cLineMatch ? cLineMatch[1] : (response.headers.via?.[0]?.host || "");
 
